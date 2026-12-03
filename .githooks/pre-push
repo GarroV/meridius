@@ -6,5 +6,39 @@ if [ ! -x "$ROOT/scripts/check" ]; then
   echo "pre-push: нет scripts/check — пуш остановлен" >&2
   exit 1
 fi
+# Internal decision records and this hook do not change the application.
+# Unknown/deleted refs and application paths retain the existing product checks.
+docs_only=1
+seen=0
+ranges=()
+while read -r local_ref local_sha remote_ref remote_sha; do
+  seen=1
+  if [[ "$local_sha" =~ ^0+$ ]]; then docs_only=0; continue; fi
+  if ! [[ "$remote_sha" =~ ^0+$ ]]; then
+    git cat-file -e "$remote_sha^{commit}" || exit 1
+  fi
+  # Compare the task with canonical main; already merged application changes
+  # from a newer main are not new work introduced by this branch.
+  base="$(git merge-base "$local_sha" origin/main)" || exit 1
+  paths="$(git diff --name-only "$base" "$local_sha")" || exit 1
+  if [[ -z "$paths" ]]; then docs_only=0; fi
+  while IFS= read -r path; do
+    case "$path" in
+      docs/furca/decisions.md|.githooks/pre-push) ;;
+      *) docs_only=0 ;;
+    esac
+  done <<< "$paths"
+  ranges+=("$base..$local_sha")
+  git diff --check "$base" "$local_sha" || exit 1
+done
+if [[ "$seen" == 1 && "$docs_only" == 1 ]]; then
+  bash -n "$ROOT/.githooks/pre-push"
+  npx --no-install prettier --check docs/furca/decisions.md
+  for range in "${ranges[@]}"; do
+    gitleaks git --redact --no-banner --log-opts="$range"
+  done
+  echo "pre-push: internal decision/hook checks passed; application tests not run"
+  exit 0
+fi
 # Сквозные сценарии здесь не гоняются — их гоняет CI (D168, #173).
 exec "$ROOT/scripts/check" --no-e2e
