@@ -156,13 +156,17 @@ describe("сделать шаблоном", () => {
 
   test("второй раз из того же чек-листа — отказ, второго шаблона нет", async () => {
     const source = await stationChecklist("Холодный цех");
-    await makeTemplateFromChecklist(source);
-    const before = (await listTemplateCards()).length;
+    const templateId = await makeTemplateFromChecklist(source);
 
     expect(await refusal(makeTemplateFromChecklist(source))).toBe(
       "alreadyFromTemplate",
     );
-    expect((await listTemplateCards()).length).toBe(before);
+    // Считаем только свои шаблоны, а не весь список: он общий на базу, и параллельный
+    // файл тестов успевает добавить свой шаблон между замерами (#711). Второй шаблон из
+    // этого источника означал бы, что связь источника переехала на другой шаблон.
+    expect((await checklistRow(source))?.sourceChecklistId).toBe(templateId);
+    const cards = await listTemplateCards();
+    expect(cards.filter((card) => card.id === templateId)).toHaveLength(1);
   });
 
   test("копия шаблона шаблоном не становится: у неё уже есть источник", async () => {
@@ -179,12 +183,12 @@ describe("сделать шаблоном", () => {
     const station = await createStation();
     const id = await createChecklist({ stationId: station.stationId });
     await createDraft(id, sampleSections("только черновик"));
-    const before = (await listTemplateCards()).length;
 
     expect(await refusal(makeTemplateFromChecklist(id))).toBe(
       "noPublishedVersion",
     );
-    expect((await listTemplateCards()).length).toBe(before);
+    // Шаблона не появилось — это видно по самому чек-листу: ссылка на шаблон не
+    // поставлена. Общий счёт карточек не сравниваем: список общий на всю базу (#711).
     expect((await checklistRow(id))?.sourceChecklistId).toBeNull();
   });
 
