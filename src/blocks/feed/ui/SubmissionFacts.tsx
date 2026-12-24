@@ -1,6 +1,8 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactElement } from "react";
 
+import { CLOCK } from "@/blocks/core/clock-format";
+
 import { formatDuration } from "../../core/duration";
 import type { SubmissionModel } from "../model";
 
@@ -89,9 +91,7 @@ export async function SubmissionFacts({
 
   const time = (at: Date): string =>
     format.dateTime(at, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
+      ...CLOCK,
       timeZone: model.timeZone,
     });
 

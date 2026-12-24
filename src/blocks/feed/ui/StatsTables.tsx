@@ -1,6 +1,8 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactElement } from "react";
 
+import { CLOCK } from "@/blocks/core/clock-format";
+
 import type { StatsModel } from "../stats-model";
 
 /**
@@ -184,8 +186,7 @@ export async function StatsSilentTable({
                         : format.dateTime(station.lastSignalAt, {
                             day: "numeric",
                             month: "long",
-                            hour: "2-digit",
-                            minute: "2-digit",
+                            ...CLOCK,
                             timeZone: station.timeZone,
                           })}
                     </td>

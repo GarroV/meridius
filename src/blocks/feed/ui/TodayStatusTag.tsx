@@ -1,6 +1,8 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactElement } from "react";
 
+import { CLOCK } from "@/blocks/core/clock-format";
+
 import type { TodayStatus, TodayStatusKind } from "../today-status";
 
 /**
@@ -31,8 +33,7 @@ export async function TodayStatusTag({
       ? t(status.kind)
       : t(status.kind, {
           time: format.dateTime(status.at, {
-            hour: "2-digit",
-            minute: "2-digit",
+            ...CLOCK,
             timeZone,
           }),
         });

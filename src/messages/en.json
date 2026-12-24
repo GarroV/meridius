@@ -651,15 +651,15 @@
       "noValue": "—"
     },
     "alarms": {
-      "title": "Alarms",
-      "count": "{count, plural, one {# alarm} other {# alarms}}",
+      "title": "Alerts",
+      "count": "{count, plural, one {# alert} other {# alerts}}",
       "criticalFailed": "{count, plural, one {a critical item was not done} other {# critical items were not done}}",
       "criticalUnanswered": "{count, plural, one {a critical item was left unanswered} other {# critical items were left unanswered}}",
       "missed": "checklist was not filled, the window closed at {time}",
       "open": "Open",
-      "hidden": "{count, plural, one {# more alarm} other {# more alarms}}: narrow the filters to see the rest",
-      "capped": "The read limit was reached: there may be more alarms — narrow the filters",
-      "quiet": "No alarms",
+      "hidden": "{count, plural, one {# more alert} other {# more alerts}}: narrow the filters to see the rest",
+      "capped": "The read limit was reached: there may be more alerts — narrow the filters",
+      "quiet": "No alerts",
       "unknownTimezone": "{count, plural, one {# pizzeria is not being watched} other {# pizzerias are not being watched}}: the database does not recognise their time zone — fix it in the catalog"
     },
     "list": {
@@ -769,7 +769,7 @@
       "submissions": "{count, plural, one {submission} other {submissions}} in the period",
       "criticalShare": "submissions with a failed critical item: {failed} of {total}",
       "criticalShareEmpty": "share with a failed critical item — no submissions",
-      "alarms": "{count, plural, one {alarm set} other {alarms set}}; alarms removed by staff are not counted",
+      "alarms": "{count, plural, one {station alarm set} other {station alarms set}} in the period; alarms removed by staff are not counted",
       "silent": "{count, plural, one {station silent} other {stations silent}} for over 24 hours",
       "noValue": "—",
       "topTitle": "Failed most often",
@@ -803,11 +803,11 @@
       "filled": "filled: {count}",
       "waiting": "waiting: {count}",
       "missed": "missed: {count}",
-      "alarms": "{count, plural, one {# alarm} other {# alarms}}",
+      "alarms": "{count, plural, one {# alert} other {# alerts}}",
       "noChecklists": "no working checklists",
       "periodFigures": "In the period: {submissions, plural, one {# submission} other {# submissions}}, with a failed critical item — {failed}",
       "unknownTimezone": "Pizzerias with a time zone the database does not know: {count}. Today’s status of their checklists cannot be computed.",
-      "capped": "There are more checklists or alarms than the screen reads at once: tile figures may be incomplete.",
+      "capped": "There are more checklists or alerts than the screen reads at once: tile figures may be incomplete.",
       "todayLabel": "Today:"
     },
     "store": {
