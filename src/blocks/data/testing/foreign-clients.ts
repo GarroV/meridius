@@ -7,6 +7,7 @@
 import type { Pool } from "pg";
 
 export interface ForeignClient {
+  readonly database: string;
   readonly pid: number;
   readonly application: string;
   readonly address: string;
@@ -14,16 +15,19 @@ export interface ForeignClient {
 }
 
 interface ClientRow {
+  readonly database: string;
   readonly pid: number;
   readonly application_name: string;
-  readonly client_addr: string | null;
-  readonly state: string | null;
+  readonly client_addr: string;
+  readonly state: string;
 }
 
 /** Подключения к базе пула, кроме самого пула. Служебные процессы сервера не считаются. */
 export async function foreignClients(pool: Pool): Promise<ForeignClient[]> {
   const result = await pool.query<ClientRow>(
-    `select pid, application_name, client_addr::text as client_addr, state
+    `select datname as database, pid, application_name,
+            coalesce(client_addr::text, 'локальный сокет') as client_addr,
+            coalesce(state, '?') as state
        from pg_stat_activity
       where datname = current_database()
         and pid <> pg_backend_pid()
@@ -31,28 +35,34 @@ export async function foreignClients(pool: Pool): Promise<ForeignClient[]> {
       order by pid`,
   );
   return result.rows.map((row) => ({
+    database: row.database,
     pid: row.pid,
     application: row.application_name,
-    address: row.client_addr ?? "локальный сокет",
-    state: row.state ?? "?",
+    address: row.client_addr,
+    state: row.state,
   }));
 }
 
 /** Текст отказа: кто подключён и что с этим делать. */
 export function foreignClientsMessage(
-  database: string,
   clients: readonly ForeignClient[],
 ): string {
   const list = clients
     .map(
       (client) =>
-        `  pid ${String(client.pid)}, ${client.application || "без имени"}, ${client.address}, ${client.state}`,
+        `  ${client.database}: pid ${String(client.pid)}, ${client.application || "без имени"}, ${client.address}, ${client.state}`,
     )
     .join("\n");
   return (
-    `К тестовой базе ${database} подключены посторонние клиенты, а прогон сносит её схему:\n` +
+    `К тестовой базе подключены посторонние клиенты, а прогон сносит её схему:\n` +
     `${list}\n` +
     `Остановите их (локально запущенный продукт, psql, соседний прогон этой же копии) и повторите. ` +
     `Иначе тесты упадут по таймауту без указания причины.`
   );
+}
+
+/** Отказывает с понятной причиной, если к базе пула подключён кто-то ещё. */
+export async function assertNoForeignClients(pool: Pool): Promise<void> {
+  const clients = await foreignClients(pool);
+  if (clients.length > 0) throw new Error(foreignClientsMessage(clients));
 }

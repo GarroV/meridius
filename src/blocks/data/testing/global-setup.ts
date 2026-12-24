@@ -6,42 +6,31 @@ import { Pool } from "pg";
 import { applyMigrations } from "../migrator";
 import { ensureDatabase, unreachableDatabase } from "./admin";
 import { testDatabaseUrl } from "./db";
-import { foreignClients, foreignClientsMessage } from "./foreign-clients";
+import { assertNoForeignClients } from "./foreign-clients";
 
 export default async function setup(): Promise<void> {
   const url = new URL(testDatabaseUrl());
   await ensureDatabase(url);
 
+  // Раньше подготовки: она сносит схему, и чужое подключение превращает прогон в
+  // десятки таймаутов без причины (#657). Отдельный пул и своё сообщение: базу
+  // `ensureDatabase` уже открыл, так что это не «база недоступна».
+  const guard = new Pool({ connectionString: url.toString() });
+  try {
+    await assertNoForeignClients(guard);
+  } finally {
+    await guard.end();
+  }
+
   const pool = new Pool({ connectionString: url.toString() });
   try {
-    const clients = await foreignClients(pool);
-    if (clients.length > 0) {
-      // Не `unreachableDatabase`: база доступна, она занята — и подсказка там другая.
-      throw new Error(
-        foreignClientsMessage(
-          decodeURIComponent(url.pathname.slice(1)),
-          clients,
-        ),
-        { cause: { foreignClients: true } },
-      );
-    }
     await pool.query("drop schema if exists public cascade");
     await pool.query("create schema public");
     await pool.query("drop schema if exists drizzle cascade");
     await applyMigrations(pool);
   } catch (cause) {
-    if (isForeignClientsFailure(cause)) throw cause;
     throw unreachableDatabase(url, cause);
   } finally {
     await pool.end();
   }
-}
-
-function isForeignClientsFailure(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    typeof error.cause === "object" &&
-    error.cause !== null &&
-    "foreignClients" in error.cause
-  );
 }
