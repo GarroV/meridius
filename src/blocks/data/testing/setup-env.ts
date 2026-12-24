@@ -10,3 +10,10 @@ const url = testDatabaseUrl();
 // база `meridius_test_test` не существует, и весь слой доступа падает на подключении.
 process.env["TEST_DATABASE_URL"] = url;
 process.env["DATABASE_URL"] = url;
+
+// Секрет подписи для тестов. Без него `fill/ticket`, `fill/submit` и `editor/make-template`
+// падали в свежей копии без `.env`, а хук pre-push печатал только «тесты (код 1)», не называя
+// причины (#726). Значение ставится, лишь когда переменной нет: заданную человеком или CI
+// не трогаем. Тесты, проверяющие отказ без секрета, сами снимают переменную у себя.
+process.env["SESSION_SECRET"] ??=
+  "test-only-session-secret-0123456789abcdef-meridius";
