@@ -4,7 +4,6 @@
 //
 // Всё, что приходит из адреса, разбирается строго: это ввод от кого угодно.
 import { ADMIN_SECTIONS } from "@/blocks/core/admin-sections";
-import type { CatalogErrorCode } from "@/blocks/catalog";
 
 /**
  * Экран печати листа. Адрес раздела — один факт на весь продукт, и живёт он в
@@ -23,31 +22,6 @@ const QR_STICKER_PATH = `${QR_PATH}/sticker`;
 
 const STORE = "store";
 const STATION = "station";
-const CONFIRM = "confirm";
-
-/**
- * Единственный вопрос этого экрана: перевыпустить ли код станции (T266). Как и
- * остальное состояние экрана, он живёт в АДРЕСЕ, а не в памяти разметки, — иначе
- * окно нельзя было бы открыть с сервера, и без JavaScript вопрос бы не задавался
- * вовсе. Тот же признак и тем же словом стоит в справочнике (`?confirm=reissue`).
- */
-export const CONFIRM_REISSUE = "reissue";
-
-/**
- * Отказы, которые вообще может показать этот экран: перевыпуск кода умеет отказать
- * только этими двумя. Набор сужен намеренно — иначе в словарь пришлось бы завести
- * восемь текстов справочника, семь из которых здесь не показываются никогда.
- */
-const QR_ERROR_CODES = [
-  "notFound",
-  "codeCollision",
-] as const satisfies readonly CatalogErrorCode[];
-
-export type QrErrorCode = (typeof QR_ERROR_CODES)[number];
-
-function isQrErrorCode(value: unknown): value is QrErrorCode {
-  return (QR_ERROR_CODES as readonly string[]).includes(value as string);
-}
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,9 +29,6 @@ const UUID_PATTERN =
 export interface QrView {
   storeId?: string;
   stationId?: string;
-  error?: QrErrorCode;
-  /** Открыт вопрос о перевыпуске кода станции из `stationId`. */
-  confirm?: typeof CONFIRM_REISSUE;
 }
 
 /**
@@ -87,30 +58,6 @@ function uuidOrNothing(
   return raw !== undefined && UUID_PATTERN.test(raw) ? raw : undefined;
 }
 
-/** Разбирает адрес листа. Непонятное отбрасывается молча: это не ошибка, а мусор. */
-export function parseQrView(params: SearchParams): QrView {
-  const error = single(params["error"]);
-  const view: QrView = {};
-
-  const storeId = uuidOrNothing(params[STORE]);
-  if (storeId !== undefined) view.storeId = storeId;
-
-  const stationId = uuidOrNothing(params[STATION]);
-  if (stationId !== undefined) view.stationId = stationId;
-
-  if (isQrErrorCode(error)) view.error = error;
-
-  // Вопрос задаётся только про названную станцию: `?confirm=reissue` без неё — это
-  // окно с заголовком «перевыпустить код станции ?», то есть вопрос ни о чём.
-  if (
-    single(params[CONFIRM]) === CONFIRM_REISSUE &&
-    view.stationId !== undefined
-  )
-    view.confirm = CONFIRM_REISSUE;
-
-  return view;
-}
-
 /** Ссылка на станцию целиком или ничего: половина ссылки никуда не ведёт. */
 export function parseStationRef(params: SearchParams): StationRef | null {
   const storeId = uuidOrNothing(params[STORE]);
@@ -131,13 +78,11 @@ function withParams(path: string, entries: [string, string | undefined][]) {
   return search === "" ? path : `${path}?${search}`;
 }
 
-/** Адрес листа с заданным состоянием. Пустые значения в адрес не попадают. */
+/** Адрес раздела с выбранной пиццерией и станцией (адрес уводит в «Станции»). Пустые значения в адрес не попадают. */
 export function qrHref(view: QrView): string {
   return withParams(QR_PATH, [
     [STORE, view.storeId],
     [STATION, view.stationId],
-    ["error", view.error],
-    [CONFIRM, view.confirm],
   ]);
 }
 

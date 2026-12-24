@@ -13,9 +13,8 @@ stationQrSvg(code: string, origin: string): string      // SVG для экран
 stationStickerSvg(code: string, origin: string): string // тот же код файлом: 42 мм вместо «100%»
 stationScanUrl(origin: string, code: string): string // ссылка наклейки: <origin>/s/<код>
 
-/admin/qr?store=<uuid>[&station=<uuid>][&confirm=reissue]  // экран печати листа
-                                               // confirm=reissue — открыт вопрос
-                                               // о перевыпуске кода станции (T266)
+/admin/qr?store=<uuid>[&station=<uuid>]        // с T312 уводит в раздел «Станции»; лист наклеек и
+                                               // вопрос о перевыпуске рисует блок stations (#693)
 /admin/qr/screen?store=<uuid>&station=<uuid>   // полноэкранный QR для планшета
 /admin/qr/code?store=<uuid>&station=<uuid>     // { code, issuedAt } — опрос планшетом
 /admin/qr/sticker?store=<uuid>&station=<uuid>  // наклейка файлом: SVG, 42 мм, attachment
