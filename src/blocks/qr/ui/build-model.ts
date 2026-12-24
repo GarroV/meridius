@@ -1,29 +1,12 @@
 // Загрузка данных для экранов QR. Справочник берётся только через публичный вход
 // блока `catalog`: в таблицы блок qr не ходит (контракт блоков, docs/furca/plan.md).
-import {
-  findStoreInScope,
-  listStations,
-  listStoresInScope,
-} from "@/blocks/catalog";
+import { findStoreInScope, listStations } from "@/blocks/catalog";
 import type { Scope } from "@/blocks/auth/scope";
 import { storeLocale } from "@/blocks/core/store-locale";
 
 import { stationQrSvg } from "../svg";
-import type {
-  QrModel,
-  QrScreenModel,
-  QrStationView,
-  QrStoreOption,
-} from "./model";
-import {
-  CONFIRM_REISSUE,
-  qrHref,
-  qrScreenHref,
-  qrCodeHref,
-  type QrErrorCode,
-  type QrView,
-  type StationRef,
-} from "./view";
+import type { QrScreenModel } from "./model";
+import { qrCodeHref, qrHref, type StationRef } from "./view";
 
 /**
  * Что о запросе знает страница и не должен узнавать сам слой.
@@ -49,108 +32,6 @@ export interface QrRequest {
    * место, а не это плюс наклейка.
    */
   readonly acceptLanguage?: string | null;
-}
-
-/**
- * Все пиццерии видимых стран (D145) с их странами — список выбора, когда пиццерия
- * не задана. Справочник отдаёт их одним запросом: перебор стран запросом на каждую
- * рос вместе с сетью (T347).
- */
-async function listAllStores(scope: Scope): Promise<QrStoreOption[]> {
-  const found = await listStoresInScope(scope);
-  return found.map(({ store, countryName }) => ({
-    id: store.id,
-    name: store.name,
-    countryName,
-    stationCount: store.stationCount,
-    href: qrHref({ storeId: store.id }),
-  }));
-}
-
-/** Экран без выбранной пиццерии: список пиццерий вместо листа. */
-async function chooseStore(
-  origin: string,
-  errorCode: QrErrorCode | null,
-  scope: Scope,
-): Promise<QrModel> {
-  return {
-    scanOrigin: origin,
-    store: null,
-    stations: [],
-    selected: null,
-    stores: await listAllStores(scope),
-    errorCode,
-    confirming: null,
-  };
-}
-
-async function stationViews(
-  storeId: string,
-  origin: string,
-  basePath: string,
-): Promise<QrStationView[]> {
-  const stations = await listStations(storeId);
-
-  return stations.map((station) => ({
-    id: station.id,
-    name: station.name,
-    code: station.code,
-    codeIssuedAt: station.codeIssuedAt,
-    svg: stationQrSvg(station.code, origin, basePath),
-    screenHref: qrScreenHref({ storeId, stationId: station.id }),
-  }));
-}
-
-/**
- * Что показывает экран печати листа.
- *
- * `origin` приходит снаружи (его знает страница, а не слой): в наклейку обязан
- * попасть тот адрес, по которому продукт открыт, иначе камера уведёт в никуда.
- */
-export async function buildQrModel(
-  view: QrView,
-  request: QrRequest,
-): Promise<QrModel> {
-  const { origin, basePath = "" } = request;
-  const errorCode = view.error ?? null;
-  const storeId = view.storeId;
-
-  if (storeId === undefined) {
-    return chooseStore(origin, errorCode, request.scope);
-  }
-
-  // Чужая пиццерия не находится вовсе (D145), как и несуществующая.
-  const found = await findStoreInScope(storeId, request.scope);
-  // Пиццерии с таким идентификатором нет: показываем выбор, а не пустой лист
-  // с чужой шапкой.
-  if (found === null) return chooseStore(origin, errorCode, request.scope);
-
-  const stations = await stationViews(storeId, origin, basePath);
-  const picked = stations.find((station) => station.id === view.stationId);
-
-  return {
-    scanOrigin: origin,
-    store: {
-      id: found.store.id,
-      name: found.store.name,
-      countryName: found.countryName,
-      timezone: found.store.timezone,
-      // Язык печатных материалов этой пиццерии. Спрашивается у общего правила, а не
-      // берётся полем страны: «поверхность пиццерии говорит языком своей страны» —
-      // это одно решение на продукт (D122), и своя его копия здесь разошлась бы с
-      // экраном заполнения молча, как уже расходились #133 и T268.
-      locale: storeLocale(request.acceptLanguage, found.countryLocale),
-    },
-    stations,
-    // Станция чужой пиццерии выбором не становится: список уже сужен до своих.
-    selected: picked ?? stations[0] ?? null,
-    stores: [],
-    errorCode,
-    // Вопрос задан ровно про ту станцию, что названа в адресе, и только если она
-    // есть в ЭТОЙ пиццерии: подстановка первой станции здесь означала бы вопрос
-    // про одну, а перевыпуск — у другой.
-    confirming: view.confirm === CONFIRM_REISSUE ? (picked ?? null) : null,
-  };
 }
 
 /** Что показывает полноэкранный QR планшета. Неизвестная станция — `null`. */
