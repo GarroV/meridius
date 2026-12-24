@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Кто слушает порт: `scripts/port-holder 3100`.
+#
+# Код возврата 0 — порт занят, в вывод одной строкой идут «pid, возраст процесса, команда»;
+# 1 — порт свободен; 2 — определить нечем (нет lsof), это не «свободен».
+#
+# Зачем (#651). `npm run up` печатал зелёное «Продукт поднят» и следом падал на
+# EADDRINUSE: порт держал чужой `next-server`, проработавший четверо суток и отдававший
+# сборку четырёхдневной давности, так что любая проверка «открой localhost:3100» всё это
+# время смотрела на старый код. Теперь `up` спрашивает здесь ДО сборки и называет
+# процесс, его pid и возраст.
+set -uo pipefail
+
+port="${1:-}"
+case "$port" in
+  '' | *[!0-9]*) printf 'usage: port-holder <порт>\n' >&2; exit 64 ;;
+esac
+
+command -v lsof >/dev/null 2>&1 || exit 2
+
+pid="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1)"
+[ -n "$pid" ] || exit 1
+
+age="$(ps -o etime= -p "$pid" 2>/dev/null | tr -d ' ')"
+cmd="$(ps -o command= -p "$pid" 2>/dev/null | cut -c1-120)"
+printf 'pid %s, работает %s, %s\n' "$pid" "${age:-?}" "${cmd:-?}"
+exit 0
