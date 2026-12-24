@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, describe, expect, test } from "vitest";
 
-import { countries, stations, stores } from "@/blocks/data";
+import { countries } from "@/blocks/data";
 import { closeTestDb, getTestDb } from "@/blocks/data/testing/db";
 import { createStation } from "@/blocks/data/testing/fixtures";
 import { WHOLE_NETWORK } from "@/blocks/auth/scope";
@@ -76,12 +76,11 @@ describe("loadFeedCatalog", () => {
     );
 
     expect(ownerIds).toStrictEqual(new Set([first.storeId, second.storeId]));
-    expect(catalog.stores.length).toBeGreaterThanOrEqual(2);
-    expect(await db.$count(stores)).toBeGreaterThanOrEqual(
-      catalog.stores.length,
+    // Только свои фикстуры: счёт по всей тестовой базе гонялся с параллельными файлами,
+    // которые удаляют свои пиццерии между чтением справочника и подсчётом (#689).
+    const ownStores = catalog.stores.filter(
+      (row) => row.id === first.storeId || row.id === second.storeId,
     );
-    expect(await db.$count(stations)).toBeGreaterThanOrEqual(
-      catalog.stations.length,
-    );
+    expect(ownStores).toHaveLength(2);
   });
 });
