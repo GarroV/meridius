@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactElement } from "react";
 
+import { CLOCK } from "@/blocks/core/clock-format";
+
 import { formatDuration } from "../../core/duration";
 import type { FeedRow, FeedSelection } from "../model";
 import { submissionHref } from "../view";
@@ -49,9 +51,7 @@ type Translate = Awaited<ReturnType<typeof getTranslations>>;
 /** Время строки: сегодняшнее — голым временем, вчерашнее — со словом, старше — с датой. */
 function whenText(row: FeedRow, format: Formatter, t: Translate): string {
   const time = format.dateTime(row.submittedAt, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
+    ...CLOCK,
     timeZone: row.timeZone,
   });
 
@@ -61,9 +61,7 @@ function whenText(row: FeedRow, format: Formatter, t: Translate): string {
   return format.dateTime(row.submittedAt, {
     day: "numeric",
     month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
+    ...CLOCK,
     timeZone: row.timeZone,
   });
 }

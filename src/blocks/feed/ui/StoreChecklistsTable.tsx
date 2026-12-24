@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactElement } from "react";
 
 import { ADMIN_SECTIONS } from "@/blocks/core/admin-sections";
+import { CLOCK } from "@/blocks/core/clock-format";
 
 import type { StoreChecklistRow, StoreStatsModel } from "../store-model";
 import {
@@ -60,8 +61,7 @@ function lastText(
   return format.dateTime(at, {
     day: "numeric",
     month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
+    ...CLOCK,
     timeZone,
   });
 }

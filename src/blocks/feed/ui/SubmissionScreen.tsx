@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactElement } from "react";
 
 import { AdminShell } from "@/blocks/core/ui/AdminShell";
+import { CLOCK } from "@/blocks/core/clock-format";
 
 import type { SubmissionModel } from "../model";
 import { AnswersCard } from "./AnswersCard";
@@ -33,9 +34,7 @@ function breadcrumbText(model: SubmissionModel, format: Formatter): string {
     timeZone: model.timeZone,
   });
   const time = format.dateTime(model.submittedAt, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
+    ...CLOCK,
     timeZone: model.timeZone,
   });
   return `${day}, ${time}`;

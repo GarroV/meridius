@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactElement } from "react";
 
+import { CLOCK } from "@/blocks/core/clock-format";
+
 import { alarmText } from "../alarm-text";
 import type { AlarmRow, FeedAlarms, FeedSelection } from "../model";
 import { submissionHref } from "../view";
@@ -50,9 +52,7 @@ export interface AlarmStripProps {
 /** Что именно случилось: провал критичного пункта или незаполненный чек-лист. */
 function whatText(row: AlarmRow, format: Formatter, t: Translate): string {
   const time = format.dateTime(row.at, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
+    ...CLOCK,
     timeZone: row.timeZone,
   });
 
@@ -77,9 +77,7 @@ async function AlarmStripRow({
       </span>
       <span className={WHEN_CLASS}>
         {format.dateTime(row.at, {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
+          ...CLOCK,
           timeZone: row.timeZone,
         })}
       </span>
