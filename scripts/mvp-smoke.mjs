@@ -436,8 +436,30 @@ async function fillFromPhone(browser, code) {
     await page.getByTestId("fill-sent").waitFor({ timeout: STEP_TIMEOUT });
     check(true, "заполнение отправлено");
     await shot(page, "fill-sent");
+  } catch (error) {
+    // Страница телефона живёт в своём контексте и к `catch` верхнего уровня уже закрыта:
+    // общий снимок провала снимал кабинет и врал о месте падения (#706). Снимаем здесь,
+    // до закрытия контекста, и называем экран, который телефон показывает на самом деле.
+    await phoneFailureEvidence(page);
+    throw error;
   } finally {
     await context.close();
+  }
+}
+
+/** Снимок телефона и testid видимых экранов состояния; сбой самого снимка ошибку не прячет. */
+async function phoneFailureEvidence(page) {
+  try {
+    const visible = await page.evaluate(() =>
+      [...document.querySelectorAll("[data-testid]")]
+        .filter((node) => node.getClientRects().length > 0)
+        .map((node) => node.getAttribute("data-testid"))
+        .slice(0, 20),
+    );
+    say(`на телефоне виден: ${visible.join(", ") || "ничего с testid"}`);
+    await shot(page, "failure-phone");
+  } catch {
+    // Страница могла закрыться — это не должно прятать исходную ошибку.
   }
 }
 
