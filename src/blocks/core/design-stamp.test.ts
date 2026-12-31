@@ -14,11 +14,15 @@ const REFERENCE = path.resolve(
 /** Копии из GarroV/forma: в первой строке штамп с sha256 содержимого ниже неё. */
 const STAMPED = ["dodo-ds.css", "domain.css"] as const;
 
-const sha = (body: string) => createHash("sha256").update(body, "utf8").digest("hex");
+const sha = (body: string) =>
+  createHash("sha256").update(body, "utf8").digest("hex");
 
 describe("штамп копий дизайн-системы из forma", () => {
   it.each(STAMPED)("%s не правили на месте", (name) => {
-    const problem = checkStamp(readFileSync(path.join(REFERENCE, name), "utf8"), name);
+    const problem = checkStamp(
+      readFileSync(path.join(REFERENCE, name), "utf8"),
+      name,
+    );
     expect(problem).toBeNull();
   });
 

@@ -19,7 +19,8 @@ export function checkStamp(text: string, file: string): string | null {
   const first = newline === -1 ? text : text.slice(0, newline);
   const match = STAMP.exec(first.trim());
   const stamped = match?.[2];
-  if (!stamped) return `${file}: нет штампа forma в первой строке — ${UPDATE_HINT}`;
+  if (!stamped)
+    return `${file}: нет штампа forma в первой строке — ${UPDATE_HINT}`;
 
   const actual = createHash("sha256")
     .update(text.slice(newline + 1), "utf8")
