@@ -4,10 +4,14 @@
 # «Проверки качества»).
 name: check
 
+# Один коммит проверяется один раз: PR и пуш только в main (docs/checks-policy.md,
+# п. 1). Снятие черновика (`ready_for_review`) запускает прогон на полном составе:
+# пока PR — черновик, сквозные сценарии и смоук не гоняются (см. `draft` ниже).
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -17,15 +21,28 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Замер 24.12.2026: 6–10 минут (шаг проверок — 5,5 из них). Предел — вдвое выше.
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+
+      # Запись в decisions.md, журнал блока или CHANGELOG не меняет продукт: сборка,
+      # стенд и сквозные сценарии ей ни к чему (scripts/ci-docs-only). Формат
+      # `prettier --check .` остаётся — он покрывает и эти файлы. Состав не определён —
+      # полный прогон.
+      - name: Состав изменения
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: echo "docs_only=$(./scripts/ci-docs-only "$BASE_SHA")" >> "$GITHUB_OUTPUT"
 
       # Карантин свежих версий (.npmrc, min-release-age) обходится любой установкой
       # не из лок-файла, поэтому здесь строго `npm ci`.
@@ -33,6 +50,7 @@ jobs:
         run: npm ci
 
       - name: Браузер для сквозных сценариев
+        if: steps.scope.outputs.docs_only != 'true'
         run: npx --no-install playwright install --with-deps chromium
 
       # Стенд поднимает ТА ЖЕ команда, что и человек у себя, — только в режиме
@@ -46,10 +64,22 @@ jobs:
       # (src/blocks/auth/config.ts), потому что файл лежит в git. Сервер для сквозных
       # сценариев поднимает сам playwright, со своими тестовыми значениями.
       - name: Стенд одной командой (без запуска сервера)
+        if: steps.scope.outputs.docs_only != 'true'
         run: ./scripts/up --no-start
 
+      - name: Только формат (изменение — записи проекта)
+        if: steps.scope.outputs.docs_only == 'true'
+        run: npx --no-install prettier --check .
+
+      # Черновик получает быстрый профиль: те же шаги, что у хука pre-push. Полный
+      # состав с браузером — при снятии черновика (`ready_for_review`) и на каждом
+      # пуше в main.
       - name: Весь набор проверок
-        run: ./scripts/check
+        if: steps.scope.outputs.docs_only != 'true'
+        env:
+          IS_DRAFT: ${{ github.event.pull_request.draft && 'true' || 'false' }}
+        run: |
+          if [ "$IS_DRAFT" = "true" ]; then ./scripts/check --no-e2e; else ./scripts/check; fi
 
       # Машинный отчёт нужен именно у красного прогона: приёмка читает состав
       # прогона, а не код возврата.
@@ -59,7 +89,7 @@ jobs:
         with:
           name: reports
           path: reports/
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
 
   # Сквозной смоук MVP жил вне всякого автопрогона и молча разошёлся с продуктом
@@ -75,26 +105,45 @@ jobs:
   # неотличим от пройденного, а это ровно тот дефект, из-за которого задача и
   # появилась.
   smoke:
+    # Не нужен на записях проекта и на черновике: смоук стоит поднятого продукта и
+    # браузера, а ловит расхождение целого продукта, которое черновик ещё не сдаёт.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Замер 24.12.2026: 2–3 минуты. Предел — втрое выше.
+    timeout-minutes: 8
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
 
+      # Запись в decisions.md, журнал блока или CHANGELOG не меняет продукт: сборка,
+      # стенд и сквозные сценарии ей ни к чему (scripts/ci-docs-only). Формат
+      # `prettier --check .` остаётся — он покрывает и эти файлы. Состав не определён —
+      # полный прогон.
+      - name: Состав изменения
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: echo "docs_only=$(./scripts/ci-docs-only "$BASE_SHA")" >> "$GITHUB_OUTPUT"
+
       - name: Зависимости
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm ci
 
       - name: Браузер для смоука
+        if: steps.scope.outputs.docs_only != 'true'
         run: npx --no-install playwright install --with-deps chromium
 
       # Пароль кабинета задаётся ДО подготовки стенда: иначе `scripts/up` заведёт
       # свой и напечатает его в лог, а смоуку он нужен значением, а не из вывода.
       - name: Пароль кабинета на этот прогон
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           cp .env.example .env
           password="$(openssl rand -base64 18 | tr -d '\n/+=' | cut -c1-16)"
@@ -107,9 +156,11 @@ jobs:
 
       # Та же команда, что у человека: база, миграции, демо-контур, сборка.
       - name: Стенд одной командой (без запуска сервера)
+        if: steps.scope.outputs.docs_only != 'true'
         run: ./scripts/up --no-start
 
       - name: Продукт поднят
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           port="$(node scripts/app-port.mjs)"
           echo "SMOKE_URL=http://localhost:$port" >> "$GITHUB_ENV"
@@ -124,19 +175,20 @@ jobs:
           echo "продукт не ответил за минуту"; cat smoke-server.log; exit 1
 
       - name: Смоук MVP
+        if: steps.scope.outputs.docs_only != 'true'
         run: node scripts/mvp-smoke.mjs --url "$SMOKE_URL" --password "$SMOKE_PASSWORD"
 
       # Смоук снимает каждый шаг: снимки — это то, что показывают человеку, и на
       # красном прогоне они говорят больше, чем строка ошибки.
       - name: Снимки смоука
-        if: always()
+        if: always() && steps.scope.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v5
         with:
           name: mvp-smoke
           path: reports/mvp-smoke/
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
 
       - name: Журнал продукта, если упало
-        if: failure()
+        if: failure() && steps.scope.outputs.docs_only != 'true'
         run: tail -100 smoke-server.log || true

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Печатает `true`, когда изменение целиком состоит из внутренних записей проекта, и
+# `false` во всех остальных случаях — в том числе когда определить состав нельзя.
+# Зовёт CI (.github/workflows/check.yml), чтобы запись в decisions.md не запускала
+# сборку, стенд и сквозные сценарии (docs/checks-policy.md, п. 3). Неизвестная база,
+# пустой дифф, удалённый коммит — всегда `false`: молчаливый зелёный по неизвестному
+# составу хуже лишнего прогона.
+#
+# Список записей совпадает с хуком pre-push по смыслу, но шире: журналы блоков и
+# сводки — тоже записи. Файлы, которые читает продукт или проверка, сюда не входят
+# (эталон дизайна `docs/furca/design/`, `README.md` как вход для людей — остаются в
+# полном прогоне).
+#
+# Использование: scripts/ci-docs-only <база> [<верхушка>]  (верхушка по умолчанию HEAD)
+set -uo pipefail
+
+base="${1:-}"
+head="${2:-HEAD}"
+
+fail_closed() {
+  echo false
+  exit 0
+}
+
+[[ -z "$base" || "$base" =~ ^0+$ ]] && fail_closed
+git cat-file -e "${base}^{commit}" 2>/dev/null || fail_closed
+git cat-file -e "${head}^{commit}" 2>/dev/null || fail_closed
+
+# --no-renames: иначе перенос кода в docs/furca/blocks/ показал бы только новый путь,
+# и удаление исходника прошло бы как «запись проекта».
+paths="$(git diff --no-renames --name-only "$base" "$head")" || fail_closed
+[[ -z "$paths" ]] && fail_closed
+
+while IFS= read -r path; do
+  case "$path" in
+    docs/furca/decisions.md | docs/furca/questions.md | docs/furca/blocks/*.md) ;;
+    progress.md | tasks.md | CHANGELOG.md) ;;
+    *) fail_closed ;;
+  esac
+done <<<"$paths"
+
+echo true
