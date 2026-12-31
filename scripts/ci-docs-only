@@ -26,7 +26,9 @@ fail_closed() {
 git cat-file -e "${base}^{commit}" 2>/dev/null || fail_closed
 git cat-file -e "${head}^{commit}" 2>/dev/null || fail_closed
 
-paths="$(git diff --name-only "$base" "$head")" || fail_closed
+# --no-renames: иначе перенос кода в docs/furca/blocks/ показал бы только новый путь,
+# и удаление исходника прошло бы как «запись проекта».
+paths="$(git diff --no-renames --name-only "$base" "$head")" || fail_closed
 [[ -z "$paths" ]] && fail_closed
 
 while IFS= read -r path; do
